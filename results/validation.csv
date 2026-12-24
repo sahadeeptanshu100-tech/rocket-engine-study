@@ -1,0 +1,32 @@
+group,case,unit,reference,model,error_pct,used_for_fit
+combustion temperature,chamber,K,3383.84,3388.18,0.13,False
+combustion temperature,throat,K,3185.67,3189.526,0.12,False
+combustion temperature,exit at p/10,K,2567.34,2568.481,0.04,False
+kerosene throat heat flux,"O/F 2.39, 4.32 MPa",MW/m2,32.0,40.667,27.08,False
+kerosene throat heat flux,"O/F 2.63, 4.32 MPa",MW/m2,38.0,40.594,6.83,False
+kerosene throat heat flux,"O/F 2.64, 4.32 MPa",MW/m2,34.0,40.575,19.34,False
+kerosene throat heat flux,"O/F 2.795, 4.32 MPa",MW/m2,42.0,40.275,-4.11,False
+kerosene throat heat flux,"O/F 2.86, 4.32 MPa",MW/m2,38.0,40.114,5.56,False
+kerosene throat heat flux,"O/F 2.99, 4.32 MPa",MW/m2,39.0,39.774,1.99,False
+kerosene throat heat flux,"O/F 3.01, 4.32 MPa",MW/m2,46.0,39.719,-13.66,False
+kerosene throat heat flux,"O/F 3.32, 8.87 MPa",MW/m2,80.0,71.481,-10.65,False
+kerosene throat heat flux,"O/F 1.9, 13.58 MPa",MW/m2,80.0,95.219,19.02,False
+kerosene throat heat flux,"O/F 2.58, 13.65 MPa",MW/m2,106.0,107.159,1.09,False
+kerosene throat heat flux,"O/F 2.8, 13.65 MPa",MW/m2,115.0,106.544,-7.35,False
+fuel-rich outer ring,throat heat flux left,%,53.0,53.966,1.82,False
+fuel-rich outer ring,c* left,%,95.5,95.737,0.25,False
+hydrogen chamber wall,"100 channels, aspect ratio 2.5",K,764.0,764.005,0.0,True
+hydrogen chamber pressure drop,"100 channels, aspect ratio 2.5",MPa,3.7,4.093,10.62,False
+hydrogen chamber wall,design 3,K,637.0,717.646,12.66,False
+hydrogen chamber pressure drop,design 3,MPa,4.3,4.857,12.95,False
+hydrogen chamber wall,design 4,K,609.0,630.126,3.47,False
+hydrogen chamber pressure drop,design 4,MPa,4.8,5.167,7.64,False
+hydrogen chamber wall,"split channels, coolant cut 0%",K,640.0,616.466,-3.68,False
+hydrogen chamber wall,"split channels, coolant cut 5%",K,641.0,625.011,-2.49,False
+hydrogen chamber wall,"split channels, coolant cut 6%",K,647.0,626.77,-3.13,False
+hydrogen chamber wall,"split channels, coolant cut 11%",K,653.0,635.837,-2.63,False
+hydrogen chamber wall,"split channels, coolant cut 20%",K,685.0,654.124,-4.51,False
+rib model against 2-D conduction,copper,K,701.2,693.318,-1.12,False
+rib model against 2-D conduction,"copper, deep channels",K,630.3,623.603,-1.06,False
+rib model against 2-D conduction,nickel alloy,K,1780.5,1753.297,-1.53,False
+rib model against 2-D conduction,"copper, kerosene",K,563.2,557.519,-1.01,False

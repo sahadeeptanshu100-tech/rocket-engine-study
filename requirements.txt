@@ -1,0 +1,8 @@
+numpy
+scipy
+pandas
+matplotlib
+numba
+cantera>=3.0
+CoolProp>=6.4
+pytest

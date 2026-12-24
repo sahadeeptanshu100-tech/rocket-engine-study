@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Engine hot-fire simulator</title>
+<meta name="claude:search" content="Interactive 3D rocket engine test stand. Pick a propellant and a chamber wall alloy, move the throttle and mixture sliders, fire the engine and watch the wall temperature change along the chamber. Dusk test field with a hanging copper engine, a flame and a temperature chart, followed by payload bars from a design study. Also known as a hot fire, static fire or regenerative cooling simulator.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@450;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1c1a21);--ink:light-dark(#221d26,#f3eef2);--soft:light-dark(#efe9ec,#2b2832);--mute:light-dark(#655c69,#b3a9b8);--cu:light-dark(#a8481f,#f0946a);--cold:light-dark(#2f5fa8,#8db6f2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:450 16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.w{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0;font-weight:700}h2{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 10px;font-weight:700}
+button,select{font:600 16px/1 Archivo,system-ui,sans-serif;min-height:44px;color:var(--ink)}
+:focus-visible{outline:3px solid var(--cold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#stage{position:relative;height:min(64vh,640px);min-height:400px;background:#6d5a7c;overflow:hidden}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y}
+#head{position:absolute;left:0;right:0;top:0;padding:18px max(16px,3vw);color:#fff;background:linear-gradient(#1d1728cc,#1d172800);pointer-events:none}
+#head p{margin:6px 0 0;max-width:48ch}
+#gauges{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:4px 26px;padding:26px max(16px,3vw) 14px;color:#fff;background:linear-gradient(#1d172800,#1d1728d9 45%);pointer-events:none}
+#gauges div{font-size:14px}#gauges b{display:block;font-size:22px;line-height:1.15;font-variant-numeric:tabular-nums}
+#msg{position:absolute;right:max(16px,3vw);top:18px;padding:8px 14px;border-radius:6px;font-weight:600;background:#fff;color:#221d26;max-width:44%}
+#msg.bad{background:#c22b1d;color:#fff}
+@media(max-width:640px){#msg{position:static;display:inline-block;margin-top:10px;max-width:100%}#gauges b{font-size:18px}#gauges{gap:4px 16px}}
+</style>
+<div id="stage"><div id="head"><h1>Engine hot-fire simulator</h1><p>A 100 kN rocket engine cooled by its own fuel. Change the mix or the metal and see what the wall does.</p><div id="msg" role="status">Loading engine data</div></div><div id="gauges"></div></div>
+<style>
+#ctl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:14px 20px;align-items:end;padding-block:18px;border-bottom:1px solid var(--soft)}
+#ctl label{display:block;font-size:14px;color:var(--mute)}#ctl label b{color:var(--ink);float:right;font-variant-numeric:tabular-nums}
+#ctl select,#ctl input{width:100%}select{background:var(--soft);border:0;border-radius:6px;padding:0 10px}
+input[type=range]{accent-color:var(--cu);height:44px;margin:0;display:block}
+.b{display:flex;gap:8px;flex-wrap:wrap}.b button{border:0;border-radius:6px;padding:0 12px;background:var(--soft)}#fire{background:#a8481f;color:#fff;min-width:112px}
+.b button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--cu)}
+@media(max-width:900px){#ctl{grid-template-columns:repeat(2,minmax(0,1fr))}.b{grid-column:1/-1}}
+</style>
+<div class="w"><div id="ctl">
+<div><label for="fuel">Fuel, with liquid oxygen</label><select id="fuel"></select></div>
+<div><label for="alloy">Chamber wall</label><select id="alloy"></select></div>
+<div><label for="thr">Throttle <b id="thrv"></b></label><input type="range" id="thr" min="40" max="110" value="100"></div>
+<div><label for="of">Oxygen to fuel ratio <b id="ofv"></b></label><input type="range" id="of" min="0" max="100" value="60"></div>
+<div class="b"><button id="fire">Fire</button><button id="cut" aria-pressed="true">Cutaway</button><button id="snd" aria-pressed="false">Sound</button><button id="reset">Design point</button></div>
+</div></div>
+<style>#cw{padding-block:26px 8px}#chart{width:100%;height:320px;display:block}#chart text{font:450 14px Archivo,sans-serif;fill:var(--ink)}#cw p{margin:0 0 10px;max-width:70ch;color:var(--mute)}</style>
+<div class="w" id="cw"><h2 id="ct">Wall temperature along the engine</h2><p id="cs"></p><svg id="chart" role="img" aria-label="Wall and coolant temperature along the engine"></svg></div>
+<style>
+#study{background:var(--soft);margin-top:28px;padding-block:clamp(28px,4vw,56px)}
+#study p{max-width:70ch}#g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 32px;margin-top:22px}
+#g h3{margin:0 0 8px;font-size:19px}#g button{display:block;width:100%;text-align:start;background:none;border:0;padding:5px 0;font:450 15px/1.3 Archivo,sans-serif}
+#g button b{float:right;font-variant-numeric:tabular-nums}#g i{display:block;height:9px;background:var(--cu);border-radius:2px;margin-top:4px}
+#g button:hover i{filter:brightness(1.15)}
+@media(max-width:1000px){#g{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){#g{grid-template-columns:minmax(0,1fr)}}
+#n{padding-block:28px 48px}#n p{max-width:72ch}
+</style>
+<section id="study"><div class="w"><h2>Redesign the cooling and most alloys come out nearly equal</h2><p id="fp">Each bar is the payload a 20 tonne stage could carry with the best engine found for that fuel and that metal. Among the five copper alloys, the best and worst differ by 76 kg with methane, 13 kg with ethanol, 10 kg with kerosene and 8 kg with hydrogen. Nickel alloy costs between 108 and 506 kg. These are single-use engines: if the wall must also survive repeated firings without stretching, soft copper loses 50 to 304 kg. Pick a bar to load that engine.</p><div id="g"></div></div></section>
+<div class="w" id="n"><h2>What is calculated and what is drawn</h2><p>Wall, coolant and gas temperatures, thrust, specific impulse and pressure drop come from the study’s simulator, run on fixed hardware at 48 throttle and mixture settings for each of 24 engines. The page interpolates between them. Specific impulse is for the full vacuum nozzle; the stand shows the short cooled section only.</p><p>The flame, smoke, sound and the two-second warm-up are illustrations. This is a simplified model of engines that have never been built, not a design for one.</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const LOOK={Hydrogen:{core:[.80,.86,1],edge:[.42,.40,.95],a:.42},Methane:{core:[.86,.92,1],edge:[.38,.45,1],a:.75},Kerosene:{core:[1,.96,.82],edge:[1,.52,.16],a:1},Ethanol:{core:[1,.95,.88],edge:[1,.60,.36],a:.75}};
+let D,S={fuel:'Methane',alloy:'Cu-4Cr-2Nb',thr:1,of:3.4,on:false,heat:0,cut:true},cur=null;
+// ---------- scene
+const st=$('stage'),R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.outputEncoding=THREE.sRGBEncoding;st.prepend(R.domElement);
+const sc=new THREE.Scene();sc.fog=new THREE.Fog(0xb98fa0,9,42);const cam=new THREE.PerspectiveCamera(36,1,.05,120);cam.position.set(1.75,2.05,3.75);
+const oc=new THREE.OrbitControls(cam,R.domElement);oc.target.set(.1,1.5,0);oc.enableZoom=false;oc.enablePan=false;oc.minPolarAngle=.7;oc.maxPolarAngle=1.62;oc.enableDamping=!calm;
+const sky=new THREE.Mesh(new THREE.SphereGeometry(60,32,16),new THREE.ShaderMaterial({side:1,depthWrite:false,fog:false,vertexShader:'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 p;void main(){float h=clamp(p.y,0.,1.);vec3 a=vec3(.98,.70,.56),b=vec3(.74,.50,.62),c=vec3(.30,.26,.45);gl_FragColor=vec4(h<.22?mix(a,b,h/.22):mix(b,c,min((h-.22)/.6,1.)),1.);}'}));sc.add(sky);
+sc.add(new THREE.HemisphereLight(0xe9cfe0,0x4a4152,.72));const sun=new THREE.DirectionalLight(0xffc7a0,.9);sun.position.set(-4,4,5);sc.add(sun);const glow=new THREE.PointLight(0xffa060,0,9,2);glow.position.set(0,.75,.3);sc.add(glow);
+const M=(c,r=.7,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const add=(g,m,x=0,y=0,z=0)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);sc.add(o);return o};
+add(new THREE.CircleGeometry(60,48),M(0x7d6a58,1)).rotation.x=-Math.PI/2;
+const pad=add(new THREE.BoxGeometry(7,.06,6),M(0x5d5866,.95),0,.03,0);
+{const L=new THREE.LineBasicMaterial({color:0x474250});for(let i=-3;i<=3;i++){for(const a of [[[i,.064,-3],[i,.064,3]],[[-3.5,.064,i*.95],[3.5,.064,i*.95]]])sc.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(a.map(v=>new THREE.Vector3(...v))),L))}}
+for(let i=0;i<9;i++){const h=add(new THREE.SphereGeometry(5+i%3*2,20,10),M([0x5b4b5c,0x675466,0x4f4253][i%3],1),-26+i*6.6,-3.2-(i%2),-22-(i%4)*2);h.scale.y=.75}
+for(let i=0;i<26;i++){const x=-14+i*1.15+Math.sin(i*9)*.4;add(new THREE.SphereGeometry(.45+.3*Math.abs(Math.sin(i*5)),8,6),M(0x4b5a3e,1),x,.35,-10-Math.sin(i*3))}
+const steel=M(0x2c2a33,.55,.3),bar=(a,b,w=.13)=>{const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),o=add(new THREE.BoxGeometry(w,A.distanceTo(B),w),steel);o.position.copy(A).add(B).multiplyScalar(.5);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),B.clone().sub(A).normalize());return o};
+for(const z of [-.75,.75]){bar([-1.5,0,z*1.5],[-.55,2.62,z]);bar([1.5,0,z*1.5],[.55,2.62,z]);bar([-1.17,.9,z*1.32],[-1.17,.9,-z*1.32],.08);bar([-.62,2.62,z],[.62,2.62,z],.16)}
+bar([0,2.62,-.8],[0,2.62,.8],.18);bar([-.55,2.62,-.8],[-.55,2.62,.8]);bar([.55,2.62,-.8],[.55,2.62,.8]);
+const blue=M(0x24539b,.45,.2);{const s=new THREE.Shape();s.moveTo(-.75,0);s.lineTo(1.35,0);s.lineTo(1.35,.07);s.quadraticCurveTo(.25,.08,-.42,.75);s.lineTo(-.75,.75);const g=new THREE.ExtrudeGeometry(s,{depth:1,bevelEnabled:false});const o=add(g,M(0x8a8791,.5,.5),0,.06,-.5);const p=add(new THREE.CylinderGeometry(.075,.075,1.25,18),blue,-.6,.86,0);p.rotation.x=Math.PI/2;for(const z of [-.62,.62])add(new THREE.CylinderGeometry(.06,.06,.86,14),blue,-.6,.43,z)}
+for(const [x,c] of [[-2.6,0xd9d6dc],[-3.25,0xb0573a]]){const t=add(new THREE.CylinderGeometry(.26,.26,1.5,24),M(c,.4,.2),x,.85,-1.5);add(new THREE.SphereGeometry(.26,20,10,0,6.3,0,1.57),t.material,x,1.6,-1.5)}
+const tube=(pts,r,m)=>add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p))),50,r,10),m);
+tube([[-2.6,1.7,-1.5],[-1.6,2.45,-.6],[-.5,2.42,-.1],[-.09,2.36,0]],.03,M(0xdfe5ee,.4,.5));tube([[-3.25,1.7,-1.5],[-2,2.2,-.2],[-.75,1.75,.2],[-.24,1.60,.02]],.025,M(0xb0573a,.4,.5));
+// ---------- engine
+const eng=new THREE.Group();sc.add(eng);const K=1.55;let wall,yExit=1.4,rExit=.13;
+const ramp=[[60,[.20,.36,.74]],[250,[.30,.62,.86]],[450,[.86,.84,.66]],[650,[.96,.62,.26]],[850,[.91,.28,.12]],[1050,[1,.86,.70]]];
+const col=T=>{let i=0;while(i<ramp.length-2&&T>ramp[i+1][0])i++;const [a,A]=ramp[i],[b,B]=ramp[i+1],u=Math.max(0,Math.min(1,(T-a)/(b-a)));return A.map((v,k)=>v+(B[k]-v)*u)};
+function build(){while(eng.children.length)eng.remove(eng.children[0]);const e=D.engines[S.fuel+'|'+S.alloy],sx=K/1000,top=2.30,xi=e.x[e.x.length-1];
+ const pts=e.x.map((x,i)=>new THREE.Vector2(e.r[i]*sx,top+(xi-x)*sx));yExit=pts[0].y;rExit=pts[0].x;
+ const fine=[];const sp=new THREE.SplineCurve(pts);for(let i=0;i<=80;i++)fine.push(sp.getPoint(i/80));
+ const seg=S.cut?[1.25,Math.PI*1.42]:[0,Math.PI*2],T=.022;
+ const mk=(p,mat)=>{const g=new THREE.LatheGeometry(p,72,seg[0],seg[1]);const m=new THREE.Mesh(g,mat);eng.add(m);return m};
+ const vm=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:.25,side:2});wall=mk(fine,vm);wall.geometry.setAttribute('color',new THREE.BufferAttribute(new Float32Array(wall.geometry.attributes.position.count*3),3));
+ mk(fine.map(p=>new THREE.Vector2(p.x+T,p.y)),new THREE.MeshStandardMaterial({color:S.alloy=='Nickel superalloy'?0x9c9aa0:0xb8663f,roughness:.38,metalness:.65,side:2}));
+ const n=fine.length;for(const a of seg[0]?[seg[0],seg[0]+seg[1]]:[]){const s=new THREE.Shape(fine.map(p=>p).concat(fine.slice().reverse().map(p=>new THREE.Vector2(p.x+T,p.y))));const m=new THREE.Mesh(new THREE.ShapeGeometry(s),new THREE.MeshStandardMaterial({color:0xd98a5e,roughness:.4,metalness:.5,side:2}));m.rotation.y=a-Math.PI/2;eng.add(m)}
+ const ring=(y,r,t,c)=>{const m=new THREE.Mesh(new THREE.TorusGeometry(r,t,12,60),M(c,.4,.5));m.rotation.x=Math.PI/2;m.position.y=y;eng.add(m)};ring(yExit+.02,rExit+.035,.024,0xc7c4cc);ring(top,pts[pts.length-1].x+.02,.02,0xc7c4cc);
+ const cap=new THREE.Mesh(new THREE.CylinderGeometry(.055,pts[pts.length-1].x+.03,.16,40),M(0xc7c4cc,.35,.6));cap.position.y=top+.08;eng.add(cap);const post=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.2,20),steel);post.position.y=top+.24;eng.add(post);
+ plume.position.y=yExit;plume.scale.set(rExit,1,rExit);paint()}
+function paint(){if(!wall||!cur)return;const c=wall.geometry.attributes.color,rows=81,n=cur.Tg.length,cnt=c.count;for(let v=0;v<cnt;v++){const j=(v%rows)/80*(n-1),i=Math.min(n-2,j|0),t=cur.Tg[i]+(cur.Tg[i+1]-cur.Tg[i])*(j-i),b=cur.cold,k=col(b+(t-b)*S.heat);c.setXYZ(v,k[0]**1.6,k[1]**1.6,k[2]**1.6)}c.needsUpdate=true;wall.material.emissive=new THREE.Color(cur.over>0?0x5a1200:0).multiplyScalar(S.heat)}
+// ---------- plume
+const U={t:{value:0},on:{value:0},thr:{value:1},core:{value:new THREE.Vector3()},edge:{value:new THREE.Vector3()},al:{value:1},cu:{value:0}};
+const plume=new THREE.Group();sc.add(plume);const vs='varying vec3 p;varying float f;void main(){p=position;vec4 m=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);f=abs(dot(n,normalize(-m.xyz)));gl_Position=projectionMatrix*m;}';
+const fs='uniform float t,on,thr,al,cu,lay;uniform vec3 core,edge;varying vec3 p;varying float f;float h(vec2 q){return fract(sin(dot(q,vec2(41.3,289.1)))*43758.5);}float n(vec2 q){vec2 i=floor(q),u=fract(q);u=u*u*(3.-2.*u);return mix(mix(h(i),h(i+vec2(1,0)),u.x),mix(h(i+vec2(0,1)),h(i+1.),u.x),u.y);}void main(){float y=-p.y,a=atan(p.z,p.x);float no=n(vec2(a*2.5,y*7.-t*26.))*.6+n(vec2(a*6.,y*19.-t*60.))*.4;float dia=pow(abs(sin(y*(7.6-1.6*thr)+.5)),7.)*exp(-y*.7);vec3 c=mix(edge,core,clamp(f*1.1*lay+dia*.9,0.,1.));c=mix(c,vec3(.45,1.,.45),cu*.55*no);float s=pow(f,mix(1.1,2.2,lay))*(.55+.6*no+dia*.9*lay);gl_FragColor=vec4(c*(.42+1.0*dia*lay),s*al*on);}';
+for(const [k,lay] of [[1,0],[.62,1]]){const L=1.5,g=new THREE.CylinderGeometry(.98*k,(1.32+.25*(1-lay))*k,L,56,30,true);g.translate(0,-L/2,0);plume.add(new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:{...U,lay:{value:lay}},vertexShader:vs,fragmentShader:fs,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:2})))}
+const cv=document.createElement('canvas');cv.width=cv.height=64;{const x=cv.getContext('2d'),g=x.createRadialGradient(32,32,2,32,32,31);g.addColorStop(0,'rgba(255,255,255,.9)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64)}
+const tex=new THREE.CanvasTexture(cv),puffs=[];for(let i=0;i<70;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,opacity:0,depthWrite:false,fog:false}));s.userData={l:i/70,v:Math.random(),z:Math.random()-.5};sc.add(s);puffs.push(s)}
+// ---------- data lookup
+function look(){const e=D.engines[S.fuel+'|'+S.alloy],T=D.thr,O=e.ofs,f=(A,v)=>{let i=0;while(i<A.length-2&&v>A[i+1])i++;return[i,Math.max(0,Math.min(1,(v-A[i])/(A[i+1]-A[i])))]},[i,u]=f(T,S.thr),[j,w]=f(O,S.of),n=O.length,at=(a,b)=>a*n+b;
+ const mix=g=>(1-u)*((1-w)*g(at(i,j))+w*g(at(i,j+1)))+u*((1-w)*g(at(i+1,j))+w*g(at(i+1,j+1)));const s=[0,1,2,3,4,5].map(k=>mix(a=>e.S[a][k])),pr=k=>e.x.map((_,m)=>mix(a=>e.P[a][k][m]));
+ const lim=D.alloys[S.alloy].limit,ck=D.coke[S.fuel];cur={e,F:s[0],isp:s[1],T0:s[2],dp:s[3],pc:s[4],md:s[5],Tg:pr(0),Tc:pr(1),Tb:pr(2),q:pr(3),lim,ck,cold:D.fuels[S.fuel].Tin};cur.max=Math.max(...cur.Tg);cur.cm=Math.max(...cur.Tc);cur.over=cur.max-lim*1.012;cur.co=cur.cm-ck*1.012}
+const nf=v=>Math.round(v).toLocaleString('en');
+function text(){const h=S.heat,T=cur.cold+(cur.max-cur.cold)*h;$('gauges').innerHTML=[['Thrust in vacuum',nf(cur.F*h)+' kN'],['Chamber pressure',nf(cur.pc*h)+' bar'],['Specific impulse',nf(cur.isp)+' s'],['Gas temperature',nf(cur.T0)+' K'],['Hottest wall',nf(T)+' K'],['Alloy limit',nf(cur.lim)+' K'],['Coolant pressure drop',nf(cur.dp*10*h)+' bar']].map(a=>`<div>${a[0]}<b>${a[1]}</b></div>`).join('');
+ const m=$('msg');let bad=false,t;if(cur.over>0){bad=true;t=`Wall passes its limit by ${nf(cur.max-cur.lim)} K`}else if(cur.co>0){bad=true;t=S.fuel=='Methane'||S.fuel=='Hydrogen'?'Coolant side of the wall is too hot':`Fuel cooks onto the wall: ${nf(cur.cm-cur.ck)} K too hot`}else t=S.on?cur.lim-cur.max<8?'Running at its temperature limit':`Running with ${nf(cur.lim-cur.max)} K to spare`:'Ready to fire';m.textContent=t;m.className=bad?'bad':'';
+ $('thrv').textContent=nf(S.thr*100)+'%';$('ofv').textContent=S.of.toFixed(2)}
+function chart(){const s=$('chart'),W=s.clientWidth,H=s.clientHeight,l=46,r=14,t=16,b=46;if(!W)return;const x0=cur.e.x[cur.e.x.length-1],x1=cur.e.x[0],mx=Math.max(1000,cur.max*1.08,cur.lim*1.1),X=v=>l+(v-x0)/(x1-x0)*(W-l-r),Y=v=>t+(1-v/mx)*(H-t-b),P=A=>A.map((v,i)=>(i?'L':'M')+X(cur.e.x[i]).toFixed(1)+' '+Y(v).toFixed(1)).join('');
+ let g='';for(let v=0;v<=mx;v+=250)g+=`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--soft)"/><text x="${l-8}" y="${Y(v)+5}" text-anchor="end">${v}</text>`;
+ g+=`<line x1="${X(0)}" x2="${X(0)}" y1="${t}" y2="${H-b}" stroke="var(--mute)" stroke-dasharray="2 5"/><text x="${X(0)}" y="${H-b+20}" text-anchor="middle">throat</text><text x="${l}" y="${H-b+20}">injector</text><text x="${W-r}" y="${H-b+20}" text-anchor="end">nozzle</text><text x="${l}" y="${H-4}">Kelvin, by position along the engine</text>`;
+ g+=`<path d="${P(cur.Tg)}L${X(x0)} ${Y(cur.Tc[cur.Tc.length-1])}${P(cur.Tc).split(/(?=[ML])/).reverse().map(c=>'L'+c.slice(1)).join('')}Z" fill="var(--cu)" opacity=".25"/><path d="${P(cur.Tg)}" fill="none" stroke="var(--cu)" stroke-width="3"/><path d="${P(cur.Tb)}" fill="none" stroke="var(--cold)" stroke-width="3"/><line x1="${l}" x2="${W-r}" y1="${Y(cur.lim)}" y2="${Y(cur.lim)}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="8 5"/>`;
+ const lab=(tx,x,y,c,a='start')=>`<text x="${x}" y="${y}" text-anchor="${a}" style="fill:${c};font-weight:600;paint-order:stroke;stroke:var(--bg);stroke-width:5px">${tx}</text>`;const k=Math.round(cur.e.x.length*.80);
+ g+=lab('alloy limit',W-r,Y(cur.lim)-7,'var(--ink)','end')+lab('metal wall, gas side on top',l+8,Y(cur.Tc[cur.Tc.length-1])+22,'var(--cu)')+lab('coolant',X(cur.e.x[k]),Y(cur.Tb[k])+20,'var(--cold)');s.innerHTML=g;
+ const q=Math.max(...cur.q)/10;$('cs').textContent=`Peak heating is ${nf(q)} MW per square metre. The gas is ${nf(cur.T0)} K, and the metal stays solid only because fuel enters at the nozzle at ${nf(cur.cold)} K and carries the heat away.`}
+function refresh(){look();text();chart();paint();const c=LOOK[S.fuel];U.core.value.set(...c.core);U.edge.value.set(...c.edge);U.al.value=c.a;U.cu.value=cur.over>0&&S.alloy!='Nickel superalloy'?1:0;U.thr.value=S.thr;glow.color.setRGB(...c.edge)}
+function pick(f,a,keep){S.fuel=f;S.alloy=a;const e=D.engines[f+'|'+a],O=e.ofs;if(!keep){S.of=Math.max(O[0],Math.min(O[7],e.of));S.thr=1}$('fuel').value=f;$('alloy').value=a;$('thr').value=S.thr*100;const o=$('of');o.min=O[0];o.max=O[7];o.step=.01;o.value=S.of;refresh();build()}
+// ---------- loop
+let last=0,ac=null,gn=null,vis=true;const io=new IntersectionObserver(e=>vis=e[0].isIntersecting);io.observe(st);
+function size(){const w=st.clientWidth,h=st.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<640?46:36;cam.updateProjectionMatrix();if(cur)chart()}const ro=new ResizeObserver(size);ro.observe(st);
+function tick(ms){requestAnimationFrame(tick);if(!vis)return;const t=ms/1000,dt=Math.min(.05,t-last);last=t;const goal=S.on?1:0,h0=S.heat;S.heat+=(goal-S.heat)*Math.min(1,dt*(S.on?1.9:1.1));if(Math.abs(goal-S.heat)<.002)S.heat=goal;
+ U.t.value=calm?1:t%1000;U.on.value=S.on?Math.min(1,U.on.value+dt*3.5):Math.max(0,U.on.value-dt*3);plume.visible=U.on.value>.01;glow.intensity=U.on.value*(1.7+(calm?0:Math.sin(t*37)*.25))*S.thr;
+ if(cur&&h0!==S.heat){paint();text()}const lp=S.fuel=='Hydrogen'?1:.86;
+ for(const p of puffs){const d=p.userData;d.l+=dt*(.32+.25*d.v);if(d.l>1)d.l-=1;const s=d.l;p.position.set(.35+s*4.6,.22+s*s*1.5+d.v*.25*s,d.z*(.5+s*2.4));p.scale.setScalar(.25+s*2.3);p.material.opacity=U.on.value*S.thr*.30*(1-s)*Math.min(1,s*6);const w=Math.max(0,1-s*3.2);p.material.color.setRGB(.93+.07*w,(.84-.2*w)*lp+.12,.82-.42*w)}
+ oc.update();R.render(sc,cam)}
+function sound(){const v=S.on&&S.snd?.16*S.thr:0;if(gn)gn.gain.setTargetAtTime(v,ac.currentTime,.25)}
+$('fire').onclick=()=>{S.on=!S.on;$('fire').textContent=S.on?'Shut down':'Fire';text();sound()};
+$('cut').onclick=e=>{S.cut=!S.cut;e.target.setAttribute('aria-pressed',S.cut);build()};
+$('snd').onclick=e=>{S.snd=!S.snd;e.target.setAttribute('aria-pressed',!!S.snd);if(!ac)try{ac=new AudioContext();const n=ac.sampleRate*3,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);let y=0;for(let i=0;i<n;i++){y=.985*y+.12*(Math.random()*2-1);d[i]=y}const s=ac.createBufferSource();s.buffer=b;s.loop=true;const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=420;gn=ac.createGain();gn.gain.value=0;s.connect(f).connect(gn).connect(ac.destination);s.start()}catch(_){}sound()};
+$('reset').onclick=()=>pick(S.fuel,S.alloy);$('fuel').onchange=e=>pick(e.target.value,S.alloy);$('alloy').onchange=e=>pick(S.fuel,e.target.value);
+$('thr').oninput=e=>{S.thr=e.target.value/100;refresh();sound()};$('of').oninput=e=>{S.of=+e.target.value;refresh()};
+fetch('engines.json').then(r=>r.json()).then(d=>{D=d;const F=Object.keys(D.fuels),A=Object.keys(D.alloys);$('fuel').innerHTML=F.map(f=>`<option>${esc(f)}</option>`).join('');$('alloy').innerHTML=A.map(f=>`<option>${esc(f)}</option>`).join('');
+ const mx=Math.max(...Object.values(D.engines).map(e=>e.payload));$('g').innerHTML=F.map(f=>`<div><h3>${esc(f)}</h3>${A.map(a=>{const p=D.engines[f+'|'+a].payload;return`<button data-f="${esc(f)}" data-a="${esc(a)}">${esc(a)}<b>${p.toLocaleString('en')} kg</b><i style="width:${p/mx*100}%"></i></button>`}).join('')}</div>`).join('');
+ $('g').onclick=e=>{const b=e.target.closest('button');if(b){pick(b.dataset.f,b.dataset.a);scrollTo({top:0,behavior:calm?'auto':'smooth'})}};
+ pick('Methane','Cu-4Cr-2Nb');S.on=true;S.heat=1;U.on.value=1;$('fire').textContent='Shut down';size();paint();text();requestAnimationFrame(tick)}).catch(()=>{$('msg').textContent='Engine data did not load. Reload the page.'});
+}</script></body></html>
