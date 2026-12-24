@@ -1,6 +1,6 @@
 """Checks the simulator against published engine data. Usage: python scripts/validate.py (writes results/validation.csv)
 
-Sources: NASA RP-1311 example 8 (combustion); Masters, Armstrong and Price 1988 (kerosene heat flux, read by eye from a plot);
+Sources: public encyclopedia pages for six flown engines (specific impulse); NASA RP-1311 example 8 (combustion); Masters, Armstrong and Price 1988 (kerosene heat flux, read by eye from a plot);
 Wadel 1997/1998 and Wadel and Meyer 1996 (89 kN hydrogen chamber; NASA's own calculated wall temperatures).
 """
 import pathlib, sys
@@ -84,13 +84,26 @@ def fin(k, t, w, H, b, hg, Taw, hc, Tb):
     return Taw - (Taw - Tb) / (1 / hg + t / k + (w + b) / (hc * (w + 2 * e * H))) / hg
 
 
+# Six engines that have flown, all with gas generators: fuel, chamber pressure (MPa), mixture, nozzle area ratio, published vacuum specific impulse (s)
+FLOWN = [("hydrogen upper stage, 1966", "Hydrogen", 5.26, 5.5, 27.5, 421), ("hydrogen upper stage, 1979", "Hydrogen", 3.7, 5.0, 83.1, 444.6), ("hydrogen core stage, 1996", "Hydrogen", 10.0, 5.3, 45.1, 431),
+         ("hydrogen core stage, 2002", "Hydrogen", 11.73, 6.1, 58.2, 429), ("kerosene booster, 1963", "Kerosene", 4.8, 2.23, 8.0, 289), ("kerosene booster, 1967", "Kerosene", 7.0, 2.27, 16.0, 304)]
+
+
+def flown():
+    """Specific impulse of real engines, from their published pressure, mixture and nozzle. Fuel pressure is taken as 1.6 x chamber pressure."""
+    for n, f, pc, of, eps, ref in FLOWN:
+        gw, cs, I, *_ = en.streams(f, pc * 1e6, of, 1.0, eps); c = en.ETA_C * en.ETA_N * I(eps); mf, mo = 1 / (1 + of), of / (1 + of)
+        g = (mf * 1.6 * pc * 1e6 / en.RHO[f] + mo * en.INJ * pc * 1e6 / en.RHO["O2"]) / en.ETA_P / en.turbine_work(f)
+        add("flown engine specific impulse", n, "s", ref, (c + g * en.GG[f][2] * en.G0) / (1 + g) / en.G0)
+
+
 def ribs():
     for n, *a in (("copper", 370, .89e-3, 1.0e-3, 2.5e-3, 1.1e-3, 3e4, 1.5e5), ("copper, deep channels", 370, .89e-3, .5e-3, 2.5e-3, .56e-3, 3e4, 1.5e5), ("nickel alloy", 19, .7e-3, .8e-3, 2.4e-3, .8e-3, 2e4, 1e5), ("copper, kerosene", 340, .8e-3, .8e-3, 3e-3, .8e-3, 1.5e4, 6e4)):
         *g, hg, hc = a; add("rib model against 2-D conduction", n, "K", round(fd(*g, hg, 3400, hc, 150), 1), fin(*g, hg, 3400, hc, 150))
 
 
 if __name__ == "__main__":
-    for f in (combustion, kerosene, zoning, hydrogen, ribs): f()
+    for f in (combustion, flown, kerosene, zoning, hydrogen, ribs): f()
     d = pd.DataFrame(ROWS); (ROOT / "results").mkdir(exist_ok=True); d.to_csv(ROOT / "results" / "validation.csv", index=False)
     print(d.to_string()); k = d[d.group == "kerosene throat heat flux"]; r = k.reference / k.model
     print("kerosene measured/model mean %.3f sd %.3f" % (r.mean(), r.std(ddof=1)))

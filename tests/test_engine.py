@@ -51,3 +51,17 @@ def test_hydrogen_chamber_unseen_design():
 
 def test_better_conductor_runs_cooler():
     T = {a: en.evaluate("Methane", a, D)["Twg"] for a in ("Pure copper, soft", "Nickel superalloy")}; assert T["Pure copper, soft"] < T["Nickel superalloy"]
+
+
+def test_flown_engines_specific_impulse():
+    V.ROWS.clear(); V.flown(); assert all(abs(r["error_pct"]) < 5 for r in V.ROWS)
+
+
+def test_full_throttle_matches_design_point():
+    e = en.evaluate("Methane", "Cu-4Cr-2Nb", D, full=True); o = en.throttled("Methane", "Cu-4Cr-2Nb", D, e, 1.0)
+    assert o["Twg"] == pytest.approx(e["Twg"], abs=1) and o["isp"] == pytest.approx(e["isp"], rel=1e-3) and o["F"] == pytest.approx(100e3, rel=2e-3)
+
+
+def test_size_leaves_combustion_performance_alone():
+    a, b = (en.evaluate("Hydrogen", "Cu-4Cr-2Nb", {**D, "of": 6.0}, scale=c) for c in (1.0, 4.0))
+    assert a["isp_chamber"] == pytest.approx(b["isp_chamber"], rel=1e-6) and b["rt"] == pytest.approx(2 * a["rt"], rel=1e-6)

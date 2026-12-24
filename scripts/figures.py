@@ -24,14 +24,18 @@ def best(name="main"):
 
 
 def validation():
-    d = pd.read_csv(RES / "validation.csv"); f, a = plt.subplots(1, 2, figsize=(7.1, 3.1), layout="constrained")
+    d = pd.read_csv(RES / "validation.csv"); f, a = plt.subplots(1, 3, figsize=(7.1, 2.9), layout="constrained")
     k = d[d.group == "kerosene throat heat flux"]; m = np.array([25, 125]); a[0].fill_between(m, m * .8, m * 1.2, color="#E4E1E6", lw=0); a[0].plot(m, m, color=GREY, lw=1)
-    a[0].plot(k.model, k.reference, "^", color=COL["Kerosene"], ms=6, mec="white", mew=.6); a[0].set(xlabel="Model heat flux at the throat (MW/m²)", ylabel="Measured (MW/m²)", xlim=(25, 125), ylim=(22, 132), title="Kerosene engines, 11 firings")
-    a[0].text(101, 80, "band: ±20%", color=GREY)
+    a[0].plot(k.model, k.reference, "^", color=COL["Kerosene"], ms=6, mec="white", mew=.6); a[0].set(xlabel="Model heat flow (MW/m²)", ylabel="Measured (MW/m²)", xlim=(25, 125), ylim=(22, 132), title="Kerosene heat flow, 11 tests")
+    a[0].text(78, 48, "band: ±20%", color=GREY)
     h = d[d.group == "hydrogen chamber wall"]; m = np.array([590, 780]); a[1].fill_between(m, m * .87, m * 1.13, color="#E4E1E6", lw=0); a[1].plot(m, m, color=GREY, lw=1)
     u = h[h.used_for_fit == True]; v = h[h.used_for_fit != True]
-    a[1].plot(v.model, v.reference, "o", color=COL["Hydrogen"], ms=6, mec="white", mew=.6, label="not used for tuning"); a[1].plot(u.model, u.reference, "o", mfc="white", mec=COL["Hydrogen"], ms=6, mew=1.4, label="used to tune one factor")
-    a[1].set(xlabel="Model hottest wall (K)", ylabel="NASA analysis (K)", xlim=(590, 780), ylim=(585, 800), title="Hydrogen chamber, eight cases"); a[1].legend(loc="upper left"); a[1].text(728, 672, "band: ±13%", color=GREY)
+    a[1].plot(v.model, v.reference, "o", color=COL["Hydrogen"], ms=6, mec="white", mew=.6, label="not tuned"); a[1].plot(u.model, u.reference, "o", mfc="white", mec=COL["Hydrogen"], ms=6, mew=1.4, label="tuned on this")
+    a[1].set(xlabel="Model hottest wall (K)", ylabel="NASA analysis (K)", xlim=(590, 780), ylim=(585, 800), title="Hydrogen chamber, 8 cases"); a[1].legend(loc="upper left"); a[1].text(700, 600, "band: ±13%", color=GREY)
+    g = d[d.group == "flown engine specific impulse"]; m = np.array([280, 455]); a[2].plot(m, m, color=GREY, lw=1)
+    for fu, k in (("Hydrogen", "hydrogen"), ("Kerosene", "kerosene")):
+        q = g[g.case.str.startswith(k)]; a[2].plot(q.model, q.reference, MK[fu], color=COL[fu], ms=6, mec="white", mew=.6, label=fu)
+    a[2].set(xlabel="Model specific impulse (s)", ylabel="Published (s)", xlim=(280, 455), ylim=(280, 455), title="Six engines that flew"); a[2].legend(loc="upper left")
     f.get_layout_engine().set(wspace=.08)
     return f
 
@@ -112,7 +116,55 @@ def mixture():
     return f
 
 
-ALL = dict(fig1_validation=validation, fig2_swap_or_redesign=swap, fig3_wall_temperatures=profiles, fig4_property_value=exchange, fig5_reuse=reuse, fig6_levers=levers, fig7_mixture=mixture)
+def throttle():
+    T = pd.read_csv(RES / "throttle_curves.csv"); B = best(); Q = best("throttle"); f, a = plt.subplots(1, 2, figsize=(7.1, 3.0), layout="constrained", width_ratios=(1.25, 1))
+    for fu in FUELS:
+        g = T[(T.fuel == fu) & (T.alloy == "Cu-4Cr-2Nb")]; a[0].plot(g.throttle * 100, g.worst.clip(upper=1.45), color=COL[fu], lw=1.6, marker=MK[fu], ms=4, mec="white", mew=.4, label=fu)
+    a[0].axhline(1, color=INK, lw=1); a[0].set(xlabel="Throttle (% of full pressure)", ylabel="Worst limit reached (1 = at the limit)", ylim=(.9, 1.45), title="Engines designed for full power only"); a[0].invert_xaxis(); a[0].legend()
+    al = ["Pure copper, soft", "Cu-Cr-Zr", "Cu-4Cr-2Nb"]
+    for i, n in enumerate(al[::-1]):
+        for j, fu in enumerate(FUELS): a[1].plot(Q.loc[(fu, n)].payload - B.loc[(fu, n)].payload, i + (1.5 - j) * .17, MK[fu], color=COL[fu], ms=5.5, mec="white", mew=.5)
+        if i: a[1].axhline(i - .5, color="#ECE9ED", lw=.7)
+    a[1].axvline(0, color=GREY, lw=.8); a[1].set_yticks(range(3), al[::-1]); a[1].set(xlabel="Payload change (kg)", title="Redesigned to run safely at 40%")
+    return f
+
+
+def size():
+    B, S = best(), pd.read_csv(RES / "size.csv"); S = S[S.ok].groupby(["fuel", "alloy", "scale"]).payload.max(); f, ax = plt.subplots(1, 4, figsize=(7.1, 2.8), sharey=True, layout="constrained")
+    st = {"Cu-4Cr-2Nb": ("o", "-"), "Cu-Cr-Zr": ("s", "--"), "Pure copper, soft": ("^", ":")}
+    for a, fu in zip(ax, FUELS):
+        P = {(n, c): (B.loc[(fu, n)].payload if c == 1 else S.get((fu, n, c), np.nan)) for n in st for c in (.1, 1, 10)}
+        for n, (m, l) in st.items(): a.plot([10, 100, 1000], [P[n, c] - max(P[k, c] for k in st) for c in (.1, 1, 10)], m + l, color=COL[fu], ms=5, lw=1.4, mec="white", mew=.5)
+        a.set_xscale("log"); a.set_xticks([10, 100, 1000], ["10", "100", "1,000"]); a.minorticks_off(); a.set_title(fu); a.grid(axis="y", color="#ECE9ED", lw=.7); a.margins(x=.12)
+    ax[0].set_ylabel("Payload compared with the\nbest copper alloy (kg per 20 t stage)"); f.supxlabel("Engine thrust (kN)", fontsize=9)
+    f.legend([plt.Line2D([], [], marker=m, ls=l, color=INK, ms=5, lw=1.4) for m, l in st.values()], list(st), loc="outside upper center", ncols=3)
+    return f
+
+
+def life():
+    B, Q, L = best(), best("reusable"), pd.read_csv(RES / "life.csv"); L = L[L.ok]; st = {"Cu-4Cr-2Nb": ("o", "-"), "Cu-Ag-Zr": ("s", "--"), "Pure copper, soft": ("^", ":")}
+    f, ax = plt.subplots(1, 4, figsize=(7.1, 2.8), sharey=True, layout="constrained")
+    for a, fu in zip(ax, FUELS):
+        top = B.loc[fu].payload.max()
+        for n, (m, l) in st.items():
+            g = L[(L.fuel == fu) & (L.alloy == n)].set_index("stress").payload; b = B.loc[(fu, n)]; x = [1.0] + list(g.index); y = [Q.loc[(fu, n)].payload] + list(g); y = np.maximum.accumulate(y)
+            a.plot(x, y - top, m + l, color=COL[fu], ms=5, lw=1.4, mec="white", mew=.5)
+        a.set(title=fu); a.set_xticks([1, 1.5, 2, 3], ["1", "1.5", "2", "3"]); a.grid(axis="y", color="#ECE9ED", lw=.7); a.margins(x=.08)
+    ax[0].set_ylabel("Payload compared with the best\nsingle-use engine (kg)"); f.supxlabel("Allowed thermal stress (1 = repeated yielding starts)", fontsize=9)
+    f.legend([plt.Line2D([], [], marker=m, ls=l, color=INK, ms=5, lw=1.4) for m, l in st.values()], list(st), loc="outside upper center", ncols=3)
+    return f
+
+
+def margin():
+    M = pd.read_csv(RES / "margin.csv"); M = M[M.alloy == "Cu-4Cr-2Nb"]; f, a = plt.subplots(figsize=(4.8, 3.1), layout="constrained")
+    for fu in FUELS:
+        g = M[M.fuel == fu].sort_values("design_heat"); a.plot(g.payload - g.payload.iloc[0], g.p_ok * 100, color=COL[fu], marker=MK[fu], ms=5, lw=1.5, mec="white", mew=.5, label=fu)
+    a.set(xlabel="Payload change (kg)", ylabel="Chance of staying within every limit (%)", ylim=(30, 102)); a.legend(loc="lower left"); a.grid(axis="y", color="#ECE9ED", lw=.7)
+    return f
+
+
+ALL = dict(fig1_validation=validation, fig2_swap_or_redesign=swap, fig3_wall_temperatures=profiles, fig4_property_value=exchange, fig5_reuse=reuse, fig6_levers=levers, fig7_mixture=mixture,
+           fig8_reuse_tradeoff=life, fig9_throttle=throttle, fig10_margin=margin, fig11_size=size)
 if __name__ == "__main__":
     style(); FIG.mkdir(exist_ok=True)
     for n, g in ALL.items(): f = g(); f.savefig(FIG / f"{n}.png"); plt.close(f); print(n)

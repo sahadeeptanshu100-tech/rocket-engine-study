@@ -2,6 +2,12 @@ group,case,unit,reference,model,error_pct,used_for_fit
 combustion temperature,chamber,K,3383.84,3388.18,0.13,False
 combustion temperature,throat,K,3185.67,3189.526,0.12,False
 combustion temperature,exit at p/10,K,2567.34,2568.481,0.04,False
+flown engine specific impulse,"hydrogen upper stage, 1966",s,421.0,420.927,-0.02,False
+flown engine specific impulse,"hydrogen upper stage, 1979",s,444.6,440.977,-0.81,False
+flown engine specific impulse,"hydrogen core stage, 1996",s,431.0,428.732,-0.53,False
+flown engine specific impulse,"hydrogen core stage, 2002",s,429.0,430.613,0.38,False
+flown engine specific impulse,"kerosene booster, 1963",s,289.0,296.296,2.52,False
+flown engine specific impulse,"kerosene booster, 1967",s,304.0,309.91,1.94,False
 kerosene throat heat flux,"O/F 2.39, 4.32 MPa",MW/m2,32.0,40.667,27.08,False
 kerosene throat heat flux,"O/F 2.63, 4.32 MPa",MW/m2,38.0,40.594,6.83,False
 kerosene throat heat flux,"O/F 2.64, 4.32 MPa",MW/m2,34.0,40.575,19.34,False

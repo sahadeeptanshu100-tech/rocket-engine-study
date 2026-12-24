@@ -1,4 +1,4 @@
-"""Every experiment in the paper. Usage: python scripts/run_all.py [stage ...]; no argument runs them all (about 50 min on 2 cores)."""
+"""Every experiment in the paper. Usage: python scripts/run_all.py [stage ...]; no argument runs them all (about 90 min on 2 cores)."""
 import json, pathlib, sys, time
 from multiprocessing import get_context
 import numpy as np, pandas as pd
@@ -72,6 +72,41 @@ def exchange():
     pool("exchange", J)
 
 
+def size():
+    """Does the metal ranking hold for engines a tenth and ten times the size?"""
+    pool("size", [("size", f, a, dict(seed=s, scale=c)) for f in FUELS for a in ("Pure copper, soft", "Cu-Cr-Zr", "Cu-4Cr-2Nb", "Nickel superalloy") for c in (0.1, 10.0) for s in (0, 1)])
+
+
+def mission():
+    pool("mission", [("mission", f, a, dict(seed=0, dv=v)) for f in FUELS for a in ("Pure copper, soft", "Cu-Cr-Zr", "Cu-4Cr-2Nb") for v in (3000.0, 6000.0)])
+
+
+def life():
+    """Between single use and no yielding at all: let the thermal stress reach a multiple of the point where repeated yielding starts."""
+    pool("life", [("life", f, a, dict(seed=0, stress=v)) for f in FUELS for a in ("Pure copper, soft", "Cu-Ag-Zr", "Cu-4Cr-2Nb") for v in (1.5, 2.0, 3.0)])
+
+
+def throttle():
+    """Engines that must also survive 70% and 40% power on the same hardware."""
+    pool("throttle", [("throttle", f, a, dict(seed=s, throttles=(0.7, 0.4))) for f in FUELS for a in ("Pure copper, soft", "Cu-Cr-Zr", "Cu-4Cr-2Nb") for s in (0, 1)])
+    B, rows = best_designs(), []
+    for (f, a), d in B.items():
+        b = en.evaluate(f, a, d, full=True)
+        for t in np.arange(0.3, 1.001, 0.05):
+            o = en.throttled(f, a, d, b, t); rows.append(dict(fuel=f, alloy=a, throttle=round(t, 2), ok=o["ok"], Twg=o.get("Twg"), Twc=o.get("Twc"), Tb=o.get("Tb"), limit=MATERIALS[a]["Tmax"], worst=o["lim"].max()))
+    pd.DataFrame(rows).to_csv(RES / "throttle_curves.csv", index=False, float_format="%.6g")
+
+
+def margin(n=1500):
+    """Design for more heat than expected, then apply random errors: what does reliability cost?"""
+    A = ("Cu-Cr-Zr", "Cu-4Cr-2Nb"); pool("margin_designs", [("margin", f, a, dict(seed=0, fg=g)) for f in FUELS for a in A for g in (1.15, 1.3, 1.5, 1.75, 2.0)])
+    d = pd.read_csv(RES / "margin_designs.csv"); B = best_designs(); U = draws(n, np.random.default_rng(5)); rows = []
+    J = [(f, a, 1.0, B[f, a]) for f in FUELS for a in A] + [(r.fuel, r.alloy, r.fg, {k: getattr(r, "x_" + k) for k in en.VARS}) for r in d.itertuples()]
+    for f, a, g, x in J:
+        rows.append(dict(fuel=f, alloy=a, design_heat=g, payload=en.evaluate(f, a, x)["payload"], p_ok=np.mean([en.evaluate(f, a, x, **{k: v[i] for k, v in U.items()})["ok"] for i in range(n)])))
+    pd.DataFrame(rows).to_csv(RES / "margin.csv", index=False, float_format="%.6g"); print("margin done", flush=True)
+
+
 def best_designs():
     d = pd.read_csv(RES / "main.csv"); d = d[d.ok].sort_values("payload", ascending=False).drop_duplicates(["fuel", "alloy"])
     return {(r.fuel, r.alloy): {k: getattr(r, "x_" + k) for k in en.VARS} for r in d.itertuples()}
@@ -120,7 +155,8 @@ def profiles():
     (RES / "profiles.json").write_text(json.dumps(out)); print("profiles done", flush=True)
 
 
-STAGES = dict(main=main, swap=swap, profiles=profiles, reusable=reusable, softened=softened, heatflux=heatflux, levers=levers, mixture=mixture, coke=coke, uncertainty=uncertainty, exchange=exchange)
+STAGES = dict(main=main, swap=swap, profiles=profiles, reusable=reusable, softened=softened, heatflux=heatflux, levers=levers, mixture=mixture, coke=coke, uncertainty=uncertainty, exchange=exchange,
+              size=size, mission=mission, life=life, throttle=throttle, margin=margin)
 if __name__ == "__main__":
     [(th.coolant(f), th.gas_table(f)) for f in FUELS]          # builds the property tables on the first run
     for s in (sys.argv[1:] or STAGES): STAGES[s]()

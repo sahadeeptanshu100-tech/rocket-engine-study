@@ -17,6 +17,9 @@ Each engine gives 100 kN and pushes a 20 t stage. Payload is 4,000 to 6,000 kg.
 - Doubling the wall's conductivity adds only 1 to 21 kg.
 - If the wall must survive repeated firings without yielding, soft copper loses 50 to 304 kg, and strength sets the ranking.
 - Letting kerosene run 20% hotter before it cokes is worth about 230 kg, far more than any copper alloy.
+- Methane engines with copper walls overheat when throttled to 70% power, unless they are designed for it. Designing for 40% power costs 14 kg with the best alloy and 83 kg with soft copper.
+- Designing for 50% more heat than expected lifts the chance of staying within every limit from about half to over 90%, for 7 to 155 kg.
+- At a tenth of the size, a methane engine depends three times as much on its metal.
 
 The full write-up, with its limits, is in [PAPER.md](PAPER.md).
 
@@ -24,9 +27,9 @@ The full write-up, with its limits, is in [PAPER.md](PAPER.md).
 
 ```bash
 pip install -r requirements.txt
-python -m pytest tests          # 11 checks; the first run builds the gas and fuel tables
-python scripts/validate.py      # compares the model with published NASA data
-python scripts/run_all.py       # every experiment, about 50 minutes on 2 cores
+python -m pytest tests          # 14 checks; the first run builds the gas and fuel tables
+python scripts/validate.py      # compares the model with NASA data and six flown engines
+python scripts/run_all.py       # every experiment, about 90 minutes on 2 cores
 python scripts/figures.py       # redraws the figures
 ```
 
@@ -67,7 +70,7 @@ python -m http.server -d web
 | `results/` | The numbers behind the paper |
 | `figures/` | The paper's figures |
 | `web/` | The interactive page |
-| `tests/` | Checks against NASA data, a 2-D heat solution, and energy and power balances |
+| `tests/` | Checks against NASA data and flown engines, a 2-D heat solution, and energy and power balances |
 
 ## Limits
 
